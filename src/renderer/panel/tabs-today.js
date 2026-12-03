@@ -7,6 +7,20 @@
   const SVG = 'http://www.w3.org/2000/svg';
   const G = (s) => s.growth || {};
 
+  // 跟着你打字（只在 Windows 上显示）
+  function typingRow() {
+    const kb = (s) => s.keyboard || {};
+    const el = h('div', { class: 'row' },
+      h('div', { class: 'label' },
+        h('b', {}, '跟着你打字'),
+        h('small', {}, text((s) => (kb(s).enabled
+          ? '你敲键盘，它也坐下来敲；在打字时提醒会等你停手。只数次数，不记按了什么'
+          : '已关闭，可以在设置 → 外观与行为里打开')))),
+      h('div', { class: 'ctrl' }, text((s) => `今天敲了 ${Number(kb(s).today || 0).toLocaleString('zh-CN')} 下`, { class: 'chip' })));
+    watch((s) => el.classList.toggle('hidden', !kb(s).supported));
+    return el;
+  }
+
   function svg(tag, attrs = {}) {
     const el = document.createElementNS(SVG, tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -171,6 +185,7 @@
               h('b', {}, 'Claude 干活，你休息'),
               h('small', {}, 'Claude 跑长任务、你手离开键盘时提醒你喝水活动；你不在时它等你批准，回来第一时间告诉你')),
             h('div', { class: 'ctrl' }, text((s) => `今天趁空休息了 ${(s.today && s.today.ccBreaks) || 0} 次`, { class: 'chip' }))),
+          typingRow(),
           h('div', { class: 'row' }, h('div', { class: 'label' }, h('b', {}, '专注计时'), h('small', {}, '专注时 Clawd 在旁边敲键盘，时间算进专注环')),
             h('div', { class: 'ctrl' },
               h('button', { class: 'btn small', onclick: () => act('petCommand', 'focus-25').then(() => toast('开始专注 25 分钟')) }, '25 分钟'),

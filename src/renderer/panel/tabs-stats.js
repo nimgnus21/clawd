@@ -13,7 +13,9 @@
     { key: 'focus', title: '⏱ 专注', unit: '分钟', color: 'var(--ring-focus)', goal: (s) => care(s).focusGoal || 60 },
     { key: 'ccTasks', title: 'Claude Code 任务', unit: '个' },
     { key: 'todosDone', title: '完成待办', unit: '件' },
+    { key: 'keys', title: '⌨ 敲键盘', unit: '下', show: (s) => !!(s.keyboard && s.keyboard.supported) },
   ];
+  const shown = (s) => METRICS.filter((m) => !m.show || m.show(s));
   // 活动 = 起来动 + 护眼；专注 = 专注计时 + Claude Code 干活时间（和三环的算法一样）
   const derive = (d = {}) => ({ ...d, move: (d.sitBreaks || 0) + (d.eyeBreaks || 0), focus: (d.focusMinutes || 0) + Math.round((d.ccSeconds || 0) / 60) });
 
@@ -145,14 +147,14 @@
     return v >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
   }
 
-  function table(days) {
+  function table(days, metrics) {
     const rows = [...days].reverse();
     return h('div', { class: 'card viz-table-wrap' },
       h('table', { class: 'viz-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, '日期'), ...METRICS.map((m) => h('th', {}, `${m.title}（${m.unit}）`)))),
+        h('thead', {}, h('tr', {}, h('th', {}, '日期'), ...metrics.map((m) => h('th', {}, `${m.title}（${m.unit}）`)))),
         h('tbody', {}, rows.map((d) => h('tr', {},
           h('td', {}, fmtDateLong(d.date)),
-          ...METRICS.map((m) => h('td', {}, String(d[m.key] || 0))))))));
+          ...metrics.map((m) => h('td', {}, String(d[m.key] || 0))))))));
   }
 
   parts.stats = {
@@ -184,10 +186,10 @@
         body.textContent = '';
         hideTip();
         if (view === 'table') {
-          body.append(h('div', { class: 'section' }, h('h2', {}, `最近 ${range} 天`), table(days)));
+          body.append(h('div', { class: 'section' }, h('h2', {}, `最近 ${range} 天`), table(days, shown(state))));
           return;
         }
-        body.append(h('div', { class: 'viz-grid-wrap' }, METRICS.map((m) => {
+        body.append(h('div', { class: 'viz-grid-wrap' }, shown(state).map((m) => {
           const goal = m.goal ? m.goal(state) : 0;
           return h('div', { class: 'card viz-card', style: m.color ? `--viz-bar:${m.color}` : null },
             h('div', { class: 'viz-head' },
@@ -198,7 +200,7 @@
       }
       watch((s) => {
         state = s;
-        const sig = JSON.stringify([s.history, s.settings && s.settings.waterGoal]);
+        const sig = JSON.stringify([s.history, s.settings && s.settings.waterGoal, care(s), shown(s).map((m) => m.key)]);
         if (sig === lastSig) return;
         lastSig = sig;
         redraw();

@@ -14,6 +14,7 @@ const { Todos } = require('./todos');
 const { SysMon } = require('./sysmon');
 const { Growth } = require('./growth');
 const { Rhythm } = require('./rhythm');
+const { Keyboard } = require('./keyboard');
 const catalog = require('./growth-catalog');
 const diary = require('./diary');
 const { Updater, fakeAutoUpdater } = require('./updater');
@@ -44,6 +45,7 @@ let sysmon;
 let growth;
 let updater;
 let rhythm;
+let keyboard;
 let hiddenByDnd = false;
 let idleOverride = null; // 测试用：假装系统空闲了多少秒
 
@@ -300,6 +302,7 @@ function panelState() {
     sys: sysmon.last,
     growth: growth.view(),
     rhythm: rhythm.status(),
+    keyboard: keyboard.status(),
     sessions: cc.snapshot().sessions,
     diary: diary.recent(stats, growth.log(), settings.get('waterGoal') || 8, 14),
     week: diary.weekRecap(stats, growth.log()),
@@ -358,6 +361,24 @@ function onSettingsChange(keys) {
 // Claude 正在干活时你休息了一次（喝水、起来动、护眼）：记一笔，回顾里能看到
 function countCcBreak() {
   if (cc && cc.runningFor() > 0) stats.add('ccBreaks', 1);
+}
+
+// ---------------- 打字检测：Clawd 跟着你一起敲 ----------------
+// 按键很密的时候不必每一下都发给小人：攒 40 毫秒一起发
+function wireKeyboard() {
+  let n = 0;
+  let timer = null;
+  keyboard.on('key', (k) => {
+    n += k.n;
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      if (pet.isVisible()) pet.send('typing', { n, rate: keyboard.rate() });
+      n = 0;
+    }, 40);
+  });
+  keyboard.on('status', () => panel.push());
+  keyboard.start();
 }
 
 function wireRhythm() {
@@ -567,7 +588,8 @@ function start() {
   dnd = new Dnd(settings, () => [pet.win, panel.win].filter((w) => w && !w.isDestroyed()).map((w) => winapi.hwndOf(w)));
   todos = new Todos(data, stats);
   growth = new Growth({ data, settings, stats });
-  rhythm = new Rhythm({ settings, reminders, cc, getIdle, isQuiet: () => dnd.active() });
+  keyboard = new Keyboard(settings, stats);
+  rhythm = new Rhythm({ settings, reminders, cc, getIdle, keyboard, isQuiet: () => dnd.active() });
   updater = new Updater(settings, process.env.CLAWD_TEST && process.env.CLAWD_FAKE_UPDATER ? fakeAutoUpdater(process.env.CLAWD_FAKE_UPDATER) : null);
   sysmon = new SysMon();
   sysmon.on('sample', (smp) => {
@@ -581,6 +603,7 @@ function start() {
   wireClaudeCode();
   wireTodos();
   wireGrowth();
+  wireKeyboard();
   wireRhythm();
   wireUpdater();
   settings.on('change', onSettingsChange);
@@ -617,7 +640,7 @@ function start() {
   // 自动化测试用：只有设置了 CLAWD_TEST 环境变量才会暴露
   if (process.env.CLAWD_TEST) {
     globalThis.__clawd = {
-      actions, settings, data, stats, pet, reminders, menus, cc, panel, panelState, dnd, winapi, todos, sysmon, growth, rhythm, updater,
+      actions, settings, data, stats, pet, reminders, menus, cc, panel, panelState, dnd, winapi, todos, sysmon, growth, rhythm, keyboard, updater,
       setIdle: (n) => { idleOverride = n; },
     };
   }
@@ -638,6 +661,7 @@ if (!gotLock) {
   process.on('uncaughtException', (err) => log.error('uncaught', err));
   process.on('unhandledRejection', (err) => log.error('unhandled rejection', err));
   app.on('before-quit', () => {
+    if (keyboard) keyboard.stop();
     if (settings) settings.flush();
     if (data) data.flush();
   });

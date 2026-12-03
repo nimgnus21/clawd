@@ -144,6 +144,21 @@
     return { cols: rows[0].length, rows: rows.length, list };
   }
 
+  // 打字时 Clawd 面前的小键盘：12 x 3。lit = 刚按下、亮起来的那个键（0~4 上排的键，5 空格，-1 都不亮）
+  const KEYBOARD_W = 12;
+  const KEYBOARD_H = 3;
+  const KB_PAL = { K: '#3D3B44', W: '#ECE7DE', G: '#8E8A93', O: '#F2A33A' };
+  const KB_ROWS = ['KKKKKKKKKKKK', 'KWGWGWGWGWGK', 'KGWWWWWWWWGK'];
+  function keyboardPixels(lit = -1) {
+    const out = [];
+    KB_ROWS.forEach((row, y) => [...row].forEach((ch, x) => {
+      let c = KB_PAL[ch];
+      if (ch === 'W' && ((y === 1 && lit === (x - 1) / 2) || (y === 2 && lit === 5))) c = KB_PAL.O;
+      out.push([x, y, c]);
+    }));
+    return out;
+  }
+
   // 飘起来的小东西（爱心、星星、音符、Z…）也是像素画，跟 Clawd 一个画风
   const PARTICLES = {
     heart: { rows: ['.RR.RR.', 'RWRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'], pal: { R: '#EF5B6E', W: '#FFD3DA' } },
@@ -280,5 +295,5 @@
     }
   }
 
-  C.sprite = { GRID_W, GRID_H, COLOR, SKINS, CUP_W, CUP_H, PARTICLES, PROPS, pixels, cupPixels, propPixels, particlePixels, paint, render, padFor, mix };
+  C.sprite = { GRID_W, GRID_H, COLOR, SKINS, CUP_W, CUP_H, PARTICLES, PROPS, KEYBOARD_W, KEYBOARD_H, pixels, cupPixels, propPixels, keyboardPixels, particlePixels, paint, render, padFor, mix };
 })();

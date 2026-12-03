@@ -32,6 +32,17 @@ class Stats {
     return value;
   }
 
+  // 今天的某一项记成最大值（比如最快一分钟敲了几下）
+  max(field, value) {
+    const key = dayKey();
+    const cur = this.get(field);
+    if (!(value > cur)) return cur;
+    this.data.update('days', (days) => {
+      days[key] = { ...(days[key] || {}), [field]: value };
+    });
+    return value;
+  }
+
   // 最近 n 天（含今天）的数据，从早到晚
   lastDays(n) {
     const days = this.data.get('days') || {};

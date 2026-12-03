@@ -30,7 +30,7 @@
 
 ### 3. 趁 Claude 跑的时候提醒休息
 喝水、活动、护眼不再按固定时间打断你：
-- 到点时你正在打字操作，就先等等（最多推迟 10 分钟）
+- 到点时你正在打字，就先等等（最多推迟 10 分钟）；开了「跟着你打字」后，只动鼠标看代码不算忙
 - Claude 在跑、你的手离开了键盘：马上提醒，「Claude 还在跑，趁现在喝杯水？」
 - Claude 跑长任务、你在干等，而某个提醒 10 分钟内就要到点：提前说
 - 「今天」页记着你今天趁空休息了几次
@@ -38,6 +38,13 @@
 ### 4. 叫你回来
 你离开电脑时，Clawd 记下 Claude 做完了什么、谁在等你批准；等了 2 分钟、10 分钟各再提醒一次（通知 + 柔和的提示音）。
 你回来的那一刻：「欢迎回来！你离开了 12 分钟：✓ my-app 做完了（3 分钟）　! api 在等你批准（等了 5 分钟）」
+
+### 5. 跟着你打字（Windows）
+你敲键盘，Clawd 就坐到一个小键盘前跟着一起敲：一下换一只手，按下去的那个键亮一下；敲得飞快会冒汗、键盘冒火花；停手一会儿它就站起来。
+它在散步会停下来，睡着了会被你敲醒。
+- 聪明提醒更准：「忙不忙」看的是你在不在敲键盘，而不是鼠标动没动
+- 面板里能看到今天敲了多少下、最快的一分钟敲了多少下，「回顾」里有每天的柱状图，日记里也会提一句
+- **只数次数**：不记录按的是哪个键、打了什么字，也不发到任何地方。不想要可以在「设置 → 外观与行为 → 打字」或托盘「快捷设置」里关掉，关掉后键盘钩子立刻卸掉
 
 ### 陪你干活的其他东西
 - **接入 Claude Code**：面板「设置 → Claude Code」→ **一键接入**。会在 `~/.claude/settings.json` 里加几条 http hooks（先备份成 `settings.json.clawd-backup`），随时可以一键移除；
@@ -112,6 +119,7 @@ npx electron-builder --win --publish always
 
 - 设置、统计、待办都存在本机：`%APPDATA%\Clawd\`（`settings.json`、`data.json`，日志 `clawd.log`）
 - Claude Code 联动只在本机传递，服务只监听 `127.0.0.1`，需要安装时生成的口令
+- 打字检测（仅 Windows）用一个单独的小进程装低级键盘钩子，**只把“按了一下”这个次数**传给 Clawd：不记录哪个键、不记录文字；按住不放的自动重复只算一下。统计里只有每天的总次数和最快一分钟的次数。关掉开关就卸掉钩子
 - 唯一会联网的是「自动更新」：只访问 GitHub 上的发布仓库（默认 nimgnus21/clawd）
 
 ## 从源码运行 / 打包
@@ -149,6 +157,7 @@ npm run dist:linux   # Linux：.AppImage
 | 每种工具的动作和道具 | `src/renderer/pet/cc-look.js`（道具像素画在 `sprite.js`） |
 | 小 Clawd 小队 | `src/renderer/pet/crew.js` |
 | 提醒推迟多久、离开多久算不在 | `src/main/rhythm.js` |
+| 跟着打字的动作、多快算“飞快” | `src/renderer/pet/pet.js`（`onTyping`）、键盘的样子在 `sprite.js`（`KB_ROWS`） |
 | 默认设置 | `src/main/config.js` |
 | 三环的算法、✦ 奖励、连续打卡里程碑、衣柜价格和解锁条件 | `src/main/growth-catalog.js` |
 | 日记的句子 | `src/main/diary.js` |
@@ -166,6 +175,8 @@ src/main/           主进程
   dnd.js              勿扰
   claude-code.js      Claude Code hooks 服务 + 一键接入
   rhythm.js           节奏：趁 Claude 跑的时候提醒休息、你离开时记下 Claude 的进展、回来时小结
+  keyboard.js         打字检测：数次数、每分钟多快、写进统计
+  keyboard-hook.js    打字检测的小助手进程（Windows 低级键盘钩子，只数次数）
   growth.js           今日三环、打卡、✦、等级、衣柜、心情
   growth-catalog.js   上面这些的配置（目标、奖励、价格、解锁条件）
   diary.js            日记和本周回顾
@@ -182,7 +193,8 @@ assets/             图标
 
 ## 已知限制
 
-- 自动勿扰的全屏检测、爬窗口只在 Windows 上有
+- 自动勿扰的全屏检测、爬窗口、跟着你打字只在 Windows 上有
+- 在「以管理员身份运行」的窗口里打字，Windows 不让普通程序的键盘钩子看到，这时候不计数
 - 如果你在 WSL 里用 Claude Code，需要在 WSL 的 `~/.claude/settings.json` 里手动加 hooks（地址用 Windows 主机 IP）
 - Linux 上小人周围的透明区域不能点穿
 - 安装包约 110MB，主要是 Electron 自带的浏览器内核

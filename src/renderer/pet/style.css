@@ -32,7 +32,7 @@ html, body {
 }
 
 /* 画布比格子大一圈（描边画在外面），负 margin 抵消，位置不变；画布是按屏幕像素画的，不需要 pixelated */
-#sprite, #hat, #prop { margin: calc(var(--pad) * -1); }
+#sprite, #hat, #prop, #kbd { margin: calc(var(--pad) * -1); }
 
 /* ---------- 小人 ---------- */
 #pet {
@@ -301,6 +301,21 @@ html, body {
   pointer-events: none;
 }
 #hat.show { display: block; }
+
+/* ---------- 打字时面前的小键盘 ---------- */
+#kbd {
+  position: absolute;
+  left: calc(var(--s) * 2);
+  bottom: 0;
+  z-index: 2;
+  display: none;
+  pointer-events: none;
+}
+#kbd.show { display: block; animation: kbdIn .22s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes kbdIn {
+  from { transform: translateY(40%); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
 
 /* ---------- 手里拿的东西（水杯、零食） ---------- */
 #prop {

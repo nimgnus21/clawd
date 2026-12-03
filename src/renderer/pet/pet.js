@@ -21,6 +21,8 @@
   const propCtx = propEl.getContext('2d');
   const hatEl = document.getElementById('hat');
   const hatCtx = hatEl.getContext('2d');
+  const kbdEl = document.getElementById('kbd');
+  const kbdCtx = kbdEl.getContext('2d');
   const { outfits } = C;
 
   let scale = 7;
@@ -51,6 +53,8 @@
     root.style.setProperty('--pad', `${pad}px`);
     crew.setScale(scale, dpr);
     sizeCanvas(hatEl, outfits.HAT_W * scale, outfits.HAT_H * scale);
+    sizeCanvas(kbdEl, sprite.KEYBOARD_W * scale, sprite.KEYBOARD_H * scale);
+    lastKbdKey = '';
     lastPoseKey = '';
     lastPropKey = '';
     lastHatKey = '';
@@ -167,7 +171,7 @@
   }
 
   function draw(pose) {
-    const { breath, ...rest } = pose; // eslint-disable-line no-unused-vars
+    const { breath, typing: _t, ...rest } = pose; // eslint-disable-line no-unused-vars
     const p = { ...rest, skin: skinId() };
     const key = JSON.stringify(p);
     if (key === lastPoseKey) return;
@@ -191,6 +195,42 @@
       sizeCanvas(propEl, sprite.CUP_W * scale, sprite.CUP_H * scale);
       renderTo(propCtx, sprite.CUP_W, sprite.CUP_H, sprite.cupPixels(prop.level));
     }
+  }
+
+  // ================= 打字：跟着你一起敲 =================
+  // 主进程每 40 毫秒发一次 { n: 这段时间按了几下, rate: 最近每秒几下 }；只有次数，没有按了哪个键
+  const TYPING_HOLD_MS = 1500; // 停手多久后站起来
+  const typing = { lastAt: -Infinity, rate: 0, flip: 0, keyAt: 0, lit: -1, lastSpark: 0, total: 0 };
+  const typingOn = () => S.settings.typing !== false;
+  const typingRecent = (now) => typingOn() && now - typing.lastAt < TYPING_HOLD_MS;
+
+  function onTyping(d = {}) {
+    if (!typingOn()) return;
+    const now = performance.now();
+    const n = Math.max(1, Number(d.n) || 1);
+    typing.lastAt = now;
+    typing.keyAt = now;
+    typing.rate = Number(d.rate) || 0;
+    typing.total += n;
+    if (n % 2 === 1) typing.flip = 1 - typing.flip; // 一下换一只手
+    typing.lit = Math.random() < 0.15 ? 5 : Math.floor(Math.random() * 5);
+    if (S.mode === 'sleep') wakeUp();
+    // 正在散步就停下来，敲完再走
+    S.walking = false;
+    S.chasing = false;
+    S.restUntil = Math.max(S.restUntil, now + 4000);
+  }
+
+  // 面前的小键盘：坐下打字时出现，按下的键亮一下
+  let lastKbdKey = '';
+  function drawKeyboard(now, pose) {
+    const show = !!pose.typing;
+    const lit = show && now - typing.keyAt < 120 ? typing.lit : -1;
+    const key = `${show}|${lit}|${scale}|${dpr}`;
+    if (key === lastKbdKey) return;
+    lastKbdKey = key;
+    kbdEl.classList.toggle('show', show);
+    if (show) renderTo(kbdCtx, sprite.KEYBOARD_W, sprite.KEYBOARD_H, sprite.keyboardPixels(lit));
   }
 
   // ================= 状态 =================
@@ -598,7 +638,7 @@
   // ================= 闲着时的小动作 =================
   function canIdleAct() {
     return S.mode === 'idle' && !S.walking && !S.focus && !S.hoverSince
-      && !activeReminder() && !ccWaiting() && !ccWorking() && !bubble.visible;
+      && !activeReminder() && !ccWaiting() && !ccWorking() && !bubble.visible && !typingRecent(performance.now());
   }
 
   function cursorNear(maxX = 400) {
@@ -766,7 +806,7 @@
 
   function updateWalk(now) {
     const can = S.settings.walk && S.grounded && S.mode === 'idle' && !S.focus && !S.hoverSince
-      && !activeReminder() && !ccWaiting() && !ccWorking();
+      && !activeReminder() && !ccWaiting() && !ccWorking() && !typingRecent(now);
     if (!can) {
       // 追到身边、鼠标碰到小人了：追鼠标结束
       if (S.chasing && S.hoverSince) finishChase(now);
@@ -982,6 +1022,20 @@
     }
     // Claude Code 干活：按正在用的工具换动作（翻书、敲键盘、挥锤子…）
     if (ccWorking()) return ccLook.pose(S.cc.top.kind || 'think', now, eyes);
+    // 你在打字：坐到小键盘前跟着敲（一下换一只手，按下去那一下身子压一下；敲得飞快会冒汗）
+    if (typingRecent(now) && !S.walking) {
+      const tap = now - typing.keyAt < 90;
+      return {
+        typing: true,
+        sit: true,
+        eyes: blink ? 'blink' : 'open',
+        look: 0,
+        armL: typing.flip ? 'down' : 'mid',
+        armR: typing.flip ? 'mid' : 'down',
+        squish: tap,
+        sweat: typing.rate >= 10,
+      };
+    }
     if (S.focus) {
       // 专注时两只手交替敲键盘
       const f = Math.floor(now / 160) % 2;
@@ -1314,6 +1368,8 @@
   });
   // 提示音（Claude 等你批准 / 你不在时做完了）
   api.on('sound', (kind) => ui.chime(kind));
+  // 你在打字
+  api.on('typing', onTyping);
   // 勿扰的“安静”模式：变淡、不说话
   api.on('quiet', (on) => document.body.classList.toggle('quiet', !!on));
   api.on('say', (text) => {
@@ -1353,6 +1409,12 @@
     drawHat(outfit.hat, pose);
     applyBreath(now, pose);
     drawProp(currentProp(now, pose));
+    drawKeyboard(now, pose);
+    // 敲得很快：键盘上冒小火花
+    if (pose.typing && typing.rate >= 7 && now - typing.lastSpark > 1300) {
+      typing.lastSpark = now;
+      particle('✦', 'spark', rand(0.3, 0.7));
+    }
     drawShadow();
     crew.setSkin(skinId());
     crew.render(now);
@@ -1409,6 +1471,8 @@
     skinId,
     crew,
     testReaction,
+    onTyping,
+    typing,
     activeReminder,
   };
 

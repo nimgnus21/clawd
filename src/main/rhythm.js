@@ -19,9 +19,10 @@ const CC_LONG_MS = 45000; // Claude 跑了这么久才算“长任务”
 const NUDGE_AT = [120, 600]; // 等批准等了多少秒时再提醒你
 
 class Rhythm extends EventEmitter {
-  // deps: { settings, reminders, cc, getIdle, isQuiet }
-  constructor({ settings, reminders, cc, getIdle, isQuiet }) {
+  // deps: { settings, reminders, cc, getIdle, keyboard, isQuiet }
+  constructor({ settings, reminders, cc, getIdle, keyboard, isQuiet }) {
     super();
+    this.keyboard = keyboard || null;
     this.settings = settings;
     this.reminders = reminders;
     this.cc = cc;
@@ -58,19 +59,27 @@ class Rhythm extends EventEmitter {
     return this.cc.runningFor() >= minMs;
   }
 
+  // 有打字检测时，“忙”看的是你在不在敲键盘（只是动鼠标、看代码不算忙）；没有就看电脑空闲了多久
+  quietFor() {
+    const idle = this.idle();
+    if (this.keyboard && this.keyboard.active()) return Math.max(idle, Math.min(this.keyboard.typingAgo(), 3600));
+    return idle;
+  }
+
   gate(kind, overdueSec) {
     if (!this.config().smartBreaks) return { ok: true };
-    const idle = this.idle();
-    if (this.ccRunning() && idle >= HANDS_FREE_SEC) return { ok: true, reason: 'cc' };
+    const quiet = this.quietFor();
+    if (this.ccRunning() && quiet >= HANDS_FREE_SEC) return { ok: true, reason: 'cc' };
     if (overdueSec >= MAX_DEFER_SEC) return { ok: true };
-    if (idle < BUSY_SEC) return { ok: false }; // 你正在操作：等一等
+    if (quiet < BUSY_SEC) return { ok: false }; // 你正在打字 / 操作：等一等
     return { ok: true };
   }
 
   // Claude 在跑长任务、你在干等：快到点的提醒提前说
   maybeEarly(now, idle) {
     if (!this.config().smartBreaks || this.isQuiet() || this.reminders.suppressed) return;
-    if (!this.ccRunning(CC_LONG_MS) || idle < HANDS_FREE_SEC || idle >= AWAY_SEC) return;
+    const quiet = this.quietFor();
+    if (!this.ccRunning(CC_LONG_MS) || quiet < HANDS_FREE_SEC || idle >= AWAY_SEC) return;
     if (now - this.lastEarly < EARLY_EVERY_MS || this.reminders.pendingKinds().length) return;
     const kind = ['water', 'sit', 'eye']
       .map((k) => [k, this.reminders.secondsLeft(k)])

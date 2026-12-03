@@ -180,6 +180,9 @@ class Menus {
           { label: '显示时钟', type: 'checkbox', checked: settings.get('clock'), click: (i) => actions.setFlag('clock', i.checked) },
           { label: '整点报时', type: 'checkbox', checked: settings.get('chime'), click: (i) => actions.setFlag('chime', i.checked) },
           { label: '总在最前', type: 'checkbox', checked: settings.get('onTop'), click: (i) => actions.setOnTop(i.checked) },
+          ...(process.platform === 'win32'
+            ? [{ label: '跟着你打字', type: 'checkbox', checked: settings.get('typing') !== false, click: (i) => actions.setFlag('typing', i.checked) }]
+            : []),
           ...this.autoStartItem(),
         ],
       },

@@ -70,6 +70,16 @@ function entry(day, stat = {}, log = {}, waterGoal = 8) {
     score += 1;
   }
 
+  // 敲键盘：只是陪你的小记录，不算好坏、不加分
+  const keys = stat.keys || 0;
+  if (keys >= 200) {
+    const n = keys.toLocaleString('zh-CN');
+    const peak = stat.keysPeak || 0;
+    lines.push(peak >= 200
+      ? pickOne(rnd, [`你敲了 ${n} 下键盘，最快的时候一分钟 ${peak} 下，我的小键盘都要冒烟了 ⌨`, `今天一起敲了 ${n} 下键盘，最快一分钟 ${peak} 下，手指辛苦啦`])
+      : pickOne(rnd, [`今天一起敲了 ${n} 下键盘 ⌨`, `你敲了 ${n} 下键盘，我也跟着敲了 ${n} 下`]));
+  }
+
   const todos = stat.todosDone || 0;
   if (todos > 0) {
     lines.push(todos > 1 ? `划掉了 ${todos} 件待办，效率满分 ✅` : '划掉了一件待办 ✅');
@@ -132,11 +142,12 @@ function weekRecap(stats, log = {}) {
     { key: 'ccBreaks', label: '☕ 趁 Claude 跑时休息', unit: '次', now: sum(cur, 'ccBreaks'), before: sum(prev, 'ccBreaks') },
     { key: 'todo', label: '完成待办', unit: '件', now: sum(cur, 'todosDone'), before: sum(prev, 'todosDone') },
     { key: 'cc', label: 'Claude Code 任务', unit: '个', now: sum(cur, 'ccTasks'), before: sum(prev, 'ccTasks') },
+    { key: 'keys', label: '⌨ 敲键盘', unit: '下', now: sum(cur, 'keys'), before: sum(prev, 'keys') },
     { key: 'checkin', label: '打卡', unit: '天', now: sumLog(cur, (e) => (e.checkin ? 1 : 0)), before: sumLog(prev, (e) => (e.checkin ? 1 : 0)) },
     { key: 'stars', label: '获得 ✦', unit: '✦', now: sumLog(cur, (e) => e.stars || 0), before: sumLog(prev, (e) => e.stars || 0) },
-  ];
+  ].filter((x) => x.key !== 'keys' || x.now || x.before); // 没开打字检测（或不是 Windows）就不显示这一格
   // 一句总结：挑进步最大的一项真实习惯夸一下（星星、打卡这种游戏数字不算）
-  const habits = items.filter((x) => !['stars', 'checkin'].includes(x.key));
+  const habits = items.filter((x) => !['stars', 'checkin', 'keys'].includes(x.key));
   const ratio = (x) => (x.now - x.before) / (x.before || 1);
   const better = habits.filter((x) => x.now > x.before && x.now > 0).sort((a, b) => ratio(b) - ratio(a) || habits.indexOf(a) - habits.indexOf(b));
   let headline;

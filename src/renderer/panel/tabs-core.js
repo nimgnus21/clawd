@@ -10,6 +10,16 @@
   const addPart = (p) => parts.settings.push(p);
 
   const S = (s) => s.settings;
+  const kb = (s) => s.keyboard || {};
+  const fmtN = (n) => Number(n || 0).toLocaleString('zh-CN');
+  function kbStatus(s) {
+    const k = kb(s);
+    if (!k.supported) return ['', '不支持'];
+    if (!k.enabled) return ['', '已关闭'];
+    if (k.running) return ['ok', '正在数'];
+    if (k.error) return ['err', '没开起来'];
+    return ['warn', '启动中…'];
+  }
 
   // 生日选择：月 + 日
   function birthdayPicker() {
@@ -47,6 +57,13 @@
           row('总在最前', '不会被其他窗口挡住', toggle((s) => S(s).onTop, (v) => act('setOnTop', v))),
           row('开机自启', '用安装包装好的版本才能用',
             toggle((s) => s.autoStart, (v) => act('setAutoStart', v), { disabled: (s) => !s.isPackaged || s.platform === 'linux' }))),
+        section('打字',
+          row('跟着你打字', '你敲键盘时，Clawd 坐到小键盘前跟着一起敲；聪明提醒会等你停手再开口（仅 Windows）',
+            toggle((s) => S(s).typing !== false, (v) => act('setFlag', 'typing', v), { disabled: (s) => !kb(s).supported })),
+          row(
+            text((s) => (kb(s).supported ? `今天敲了 ${fmtN(kb(s).today)} 下  ·  最快一分钟 ${fmtN(kb(s).peak)} 下` : '只有 Windows 版能用')),
+            '只数按了几下，不记录按的是哪个键、打了什么字，也不会发到任何地方',
+            status(kbStatus))),
         section('Clawd 本体',
           row(
             text((s) => (s.petVisible ? 'Clawd 正在桌面上' : 'Clawd 藏起来了')),

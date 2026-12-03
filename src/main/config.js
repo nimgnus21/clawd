@@ -27,6 +27,7 @@ const SETTINGS_DEFAULTS = {
   birthday: '', // 生日 'MM-DD'，那天戴派对帽
   outfit: { hat: 'none', face: 'none', skin: 'classic' }, // 衣柜里穿的
   growth: { weekendRest: true, morning: true }, // 周末休息不断签、早晚播报
+  typing: true, // 打字检测：Clawd 跟着你一起敲（仅 Windows；只数次数，不记录按了什么）
   care: { moveGoal: 4, focusGoal: 60 }, // 今日三环的目标（喝水目标是 waterGoal）
   x: null,
   y: null,
